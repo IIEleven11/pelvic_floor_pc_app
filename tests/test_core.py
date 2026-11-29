@@ -59,7 +59,19 @@ class ExerciseTests(unittest.TestCase):
         easy = sum(s.seconds for s in flatten(build_routine("beginner")))
         hard = sum(s.seconds for s in flatten(build_routine("advanced")))
         self.assertLess(easy, hard)
-        self.assertEqual(len(build_routine("bogus")), 4)
+        self.assertEqual(len(build_routine("bogus")), len(build_routine("beginner")))
+
+    def test_fewer_exercises_for_beginners_and_images_exist(self):
+        counts = [len(build_routine(l)) for l in ("beginner", "intermediate", "advanced")]
+        self.assertEqual(counts, sorted(set(counts)))
+        for level in ("beginner", "intermediate", "advanced"):
+            for exercise in build_routine(level):
+                if exercise.image:
+                    self.assertTrue(exercise.image_path.is_file(), exercise.image)
+
+    def test_each_side_exercises_cover_both_sides(self):
+        bird_dog = next(e for e in build_routine("advanced") if e.name == "Bird dog")
+        self.assertEqual({s.side for s in bird_dog.steps if s.rep}, {"Left", "Right"})
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
 
+from PIL import Image, ImageTk
+
 from . import stats, system
 from .exercises import build_routine, flatten
 from .scheduler import parse_hhmm
@@ -19,6 +21,18 @@ BG = "#1e2230"
 FG = "#f2f4f8"
 MUTED = "#a3abc0"
 BEEP = {"prep": 520, "work": 988, "rest": 659, "in": 740, "out": 587}
+CONTENT_WIDTH = 520
+IMAGE_HEIGHT = 300
+IMAGE_PANEL_WIDTH = 300
+
+
+def _rep_text(step):
+    if not step.rep:
+        return f"{step.side} side" if step.side else ""
+    text = f"Rep {step.rep} of {step.total_reps}"
+    if step.side:
+        text = f"{step.side} side · {text}" if step.total_reps > 1 else f"{step.side} side"
+    return text
 
 
 def _center(win, width, height):
@@ -56,24 +70,32 @@ class SessionWindow(tk.Toplevel):
         self.title("Kegel session")
         self.configure(bg=BG)
         self.resizable(False, False)
-        _center(self, 520, 640)
+        self.images = {}
+        self.has_image = False
+        self._center_window(CONTENT_WIDTH)
         self.protocol("WM_DELETE_WINDOW", self.stop)
         self.bind("<space>", lambda e: self.toggle_pause())
         self.bind("<Escape>", lambda e: self.stop())
 
-        self.header = tk.Label(self, bg=BG, fg=MUTED, font=("Segoe UI", 11))
+        self.image_lbl = tk.Label(self, bg=BG)
+        self.content = tk.Frame(self, bg=BG, width=CONTENT_WIDTH)
+        self.content.pack(side="right", fill="y")
+        self.content.pack_propagate(False)
+
+        self.header = tk.Label(self.content, bg=BG, fg=MUTED, font=("Segoe UI", 11))
         self.header.pack(pady=(18, 0))
-        self.title_lbl = tk.Label(self, bg=BG, fg=FG, font=("Segoe UI", 18, "bold"))
+        self.title_lbl = tk.Label(self.content, bg=BG, fg=FG, font=("Segoe UI", 18, "bold"),
+                                  wraplength=CONTENT_WIDTH - 40)
         self.title_lbl.pack()
-        self.canvas = tk.Canvas(self, width=300, height=300, bg=BG, highlightthickness=0)
+        self.canvas = tk.Canvas(self.content, width=300, height=300, bg=BG, highlightthickness=0)
         self.canvas.pack(pady=8)
-        self.rep_lbl = tk.Label(self, bg=BG, fg=MUTED, font=("Segoe UI", 12))
+        self.rep_lbl = tk.Label(self.content, bg=BG, fg=MUTED, font=("Segoe UI", 12))
         self.rep_lbl.pack()
-        self.desc_lbl = tk.Label(self, bg=BG, fg=FG, font=("Segoe UI", 10),
+        self.desc_lbl = tk.Label(self.content, bg=BG, fg=FG, font=("Segoe UI", 10),
                                  wraplength=440, justify="center")
         self.desc_lbl.pack(pady=10, padx=20)
 
-        self.buttons = tk.Frame(self, bg=BG)
+        self.buttons = tk.Frame(self.content, bg=BG)
         self.buttons.pack(pady=10)
         self.pause_btn = ttk.Button(self.buttons, text="Pause (Space)", command=self.toggle_pause)
         self.skip_btn = ttk.Button(self.buttons, text="Skip step", command=self.skip_step)
@@ -86,6 +108,36 @@ class SessionWindow(tk.Toplevel):
         self._tick()
         _bring_to_front(self)
 
+    def _center_window(self, content_width):
+        width = content_width + (IMAGE_PANEL_WIDTH if self.has_image else 0)
+        _center(self, width, 640)
+
+    def _load_image(self, exercise):
+        path = exercise.image_path
+        if path is None:
+            return None
+        if exercise.image not in self.images:
+            try:
+                img = Image.open(path)
+                scale = IMAGE_HEIGHT / img.height
+                img = img.resize((round(img.width * scale), IMAGE_HEIGHT), Image.LANCZOS)
+                self.images[exercise.image] = ImageTk.PhotoImage(img, master=self)
+            except (OSError, ValueError):
+                self.images[exercise.image] = None
+        return self.images[exercise.image]
+
+    def _show_image(self, exercise):
+        photo = self._load_image(exercise)
+        if (photo is not None) != self.has_image:
+            self.has_image = photo is not None
+            if self.has_image:
+                self.image_lbl.pack(side="left", padx=(16, 0), before=self.content)
+            else:
+                self.image_lbl.pack_forget()
+            self._center_window(CONTENT_WIDTH)
+        if photo is not None:
+            self.image_lbl.config(image=photo)
+
     def _enter_step(self, index):
         self.index = index
         step = self.steps[index]
@@ -95,8 +147,9 @@ class SessionWindow(tk.Toplevel):
         exercise = self.routine[step.exercise_index]
         self.header.config(text=f"Exercise {step.exercise_index + 1} of {len(self.routine)}")
         self.title_lbl.config(text=exercise.name)
+        self._show_image(exercise)
         self.desc_lbl.config(text=exercise.description if step.kind == "prep" else "")
-        self.rep_lbl.config(text=f"Rep {step.rep} of {step.total_reps}" if step.rep else "")
+        self.rep_lbl.config(text=_rep_text(step))
         system.beep(BEEP.get(step.kind, 700), 140, self.app.settings.sound)
 
     def _draw(self):
@@ -165,6 +218,10 @@ class SessionWindow(tk.Toplevel):
     def _complete(self):
         self.finished = True
         self.canvas.delete("all")
+        if self.has_image:
+            self.has_image = False
+            self.image_lbl.pack_forget()
+            self._center_window(CONTENT_WIDTH)
         for widget in (self.rep_lbl, self.desc_lbl):
             widget.config(text="")
         full = self.exercises_done >= len(self.routine)

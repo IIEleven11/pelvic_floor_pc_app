@@ -7,8 +7,10 @@ exercises, walks you through each one with a timer, and tracks your progress.
 - Sits in the system tray (tiny memory/CPU footprint) and pops up a reminder at your chosen interval
 - Configurable interval, active hours (e.g. 08:00-22:00), snooze time, difficulty and daily goal
 - Guided session with a countdown ring and sound cues:
-  breathing, quick flicks, endurance holds, then a release/reverse-kegel cooldown
-- Three difficulty levels that scale reps and hold times
+  breathing, quick flicks, pelvic floor contractions, illustrated strength and stretch
+  moves (images in `media/images`), then a release/reverse-kegel cooldown
+- Three difficulty levels that scale reps and hold times; beginner runs 7 exercises,
+  intermediate 10 and advanced 12
 - Progress window: today's count vs goal, streaks, totals, 14-day chart, recent sessions
 - Optional "Start with Windows"
 
